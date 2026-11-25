@@ -1432,7 +1432,7 @@ async function openBookSheet(di,time,free,dateMs){
   selSlot={di,time,free,dateMs};
   const T=tr();
   tx('shb-title',T.shbTitle);
-  tx('shb-info',T.days[di]+', '+date.getDate()+' '+T.months[date.getMonth()]+' · '+time+'–'+nh(time)+(isAdvSlot(di,time)?' · '+T.advNote:''));
+  tx('shb-info',T.days[di]+', '+date.getDate()+' '+T.months[date.getMonth()]+' · '+time+'–'+nh(time)+(slotLevelNote(di,time)?' · '+slotLevelNote(di,time):''));
   openSheet('sh-book');
   await loadBalance();
   const left=Math.max(0,sbBal.total-sbBal.used);
@@ -1522,9 +1522,10 @@ function bookingErrMsg(code){
 
 // Same-day cut-off: classes from 15:00 onwards can't be booked or changed in the app after 15:00 that day
 const CUTOFF_HOUR=15;
-// Advanced-level classes (schedule_slots.level='advanced') get a small tag so beginners don't book them
-function advTag(s){return s&&s.level==='advanced'?`<span style="font-size:8px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;margin-top:1px;color:#B4462B">${tr().slAdv||'Advanced'}</span>`:'';}
-function isAdvSlot(di,time){return (SCH[di]||[]).some(s=>s.t===time&&s.level==='advanced');}
+// Level tags (schedule_slots.level): advanced / beginner / men — small label under the time
+const LEVEL_TAGS={advanced:{k:'slAdv',nk:'advNote',c:'#B4462B'},beginner:{k:'slBeg',nk:'begNote',c:'#2E7D4F'},men:{k:'slMen',nk:'menNote',c:'#2F5D8A'}};
+function advTag(s){const L=s&&LEVEL_TAGS[s.level];return L?`<span style="font-size:8px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;margin-top:1px;color:${L.c}">${tr()[L.k]||s.level}</span>`:'';}
+function slotLevelNote(di,time){const s=(SCH[di]||[]).find(x=>x.t===time&&LEVEL_TAGS[x.level]);return s?(tr()[LEVEL_TAGS[s.level].nk]||''):'';}
 function isPastCutoff(date,time){
   if(localDateStr(date)!==localDateStr(new Date())) return false;
   if(Number(time.split(':')[0])<CUTOFF_HOUR) return false;
