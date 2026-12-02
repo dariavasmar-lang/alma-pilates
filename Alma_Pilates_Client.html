@@ -1546,7 +1546,7 @@ function openCancelSheet(di,time,dateMs){
   const late=isLateCancellation(date,time);
   // Check if this is an unpaid (post-period) booking
   const dateKey=dateMs?localDateStr(new Date(dateMs)):localDateStr(getWeekDates()[di]);
-  const isUnpaid=unpaidByDate[dateKey+'_'+time]||UNPAID_SET.has(di+'_'+time)||false;
+  const isUnpaid=unpaidByDate[dateKey+'_'+time]||(!dateMs&&UNPAID_SET.has(di+'_'+time))||false;
   selSlot={di,time,dateMs,late,isUnpaid};
   const T=tr();
   tx('shc-title',T.shcTitle);
@@ -1581,7 +1581,10 @@ async function confirmCancel(){
     const clientId=sbProfile?.id;
     // Find the booking id; status and balance are decided by the server (cancel_booking)
     let bookingId=null;
-    const bk=bookingByKey.get(selSlot.di+'_'+selSlot.time);
+    // bookingByKey only holds the week currently loaded in week view — use it only when that week's date matches the selected date
+    const wkDate=getWeekDates()[selSlot.di];
+    const sameWeek=!selSlot.dateMs||(wkDate&&localDateStr(wkDate)===classDateStr);
+    const bk=sameWeek?bookingByKey.get(selSlot.di+'_'+selSlot.time):null;
     if(bk){
       if(bk.status==='attended'){ toast2(T.cancelAttendedErr||'Занятие уже отмечено как посещённое'); return; }
       bookingId=bk.id;
@@ -1596,7 +1599,7 @@ async function confirmCancel(){
         }
       }
     }
-    if(!bookingId){ toast2('Запись не найдена'); return; }
+    if(!bookingId){ toast2(T.errNotFound||'Booking not found'); return; }
     const {data:cRes,error:cErr}=await sb.rpc('cancel_booking',{p_booking_id:bookingId});
     if(cErr){ console.error('[cancel] rpc error:',cErr); toast2('Ошибка: '+cErr.message); return; }
     if(cRes?.error){ toast2(bookingErrMsg(cRes.error)); await refreshSchedule(); return; }
